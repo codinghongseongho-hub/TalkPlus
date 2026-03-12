@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>톡플러스 (TalkPlus)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 톡플러스 커스텀 색상 (보라-핑크 그라데이션) 및 스크롤바 숨기기 */
+        .bg-talk-main { background: linear-gradient(135deg, #a855f7, #ec4899); }
+        .bg-talk-chat { background-color: #fdf4ff; }
+        .text-talk-dark { color: #ffffff; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* 메시지 말풍선 애니메이션 */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .bubble-animate { animation: fadeIn 0.2s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen w-screen flex justify-center items-center overflow-hidden font-sans">
+
+    <!-- 앱 메인 컨테이너 -->
+    <div id="app" class="w-full h-full max-w-md bg-white shadow-2xl relative overflow-hidden flex flex-col">
+        
+        <!-- 1. 로그인 화면 -->
+        <div id="login-view" class="absolute inset-0 z-50 bg-talk-main flex flex-col items-center justify-center transition-opacity duration-300">
+            <div class="text-6xl text-white mb-4"><i class="fa-solid fa-comment"></i></div>
+            <h1 class="text-4xl font-extrabold text-white mb-12 tracking-tight">톡플러스</h1>
+            
+            <button id="start-login-btn" class="flex items-center justify-center bg-white shadow-lg rounded-full px-8 py-3 w-3/4 text-fuchsia-600 font-bold hover:scale-105 active:scale-95 transition-transform text-lg">
+                시작하기
+            </button>
+        </div>
+
+        <!-- 2. 프로필 초기 설정 화면 -->
+        <div id="profile-setup-view" class="hidden absolute inset-0 z-40 bg-white flex flex-col items-center justify-center p-8">
+            <h2 class="text-2xl font-bold mb-2 text-gray-800">환영합니다!</h2>
+            <p class="text-gray-500 mb-8 text-sm text-center">톡플러스에서 사용할 이름을 설정해주세요.</p>
+            <div class="w-full">
+                <input id="setup-name-input" type="text" placeholder="이름 (예: 홍길동)" class="w-full bg-gray-100 rounded-lg px-4 py-3 mb-6 focus:outline-none focus:ring-2 focus:ring-fuchsia-400">
+                <button id="setup-submit-btn" class="w-full bg-talk-main text-white font-bold rounded-lg px-4 py-3 hover:opacity-90 transition-opacity">톡플러스 시작하기</button>
+            </div>
+        </div>
+
+        <!-- 3. 메인 앱 화면 -->
+        <div id="main-view" class="hidden flex-1 flex flex-col w-full h-full">
+            
+            <!-- 상단 헤더 -->
+            <header class="h-14 bg-white flex items-center justify-between px-4 border-b border-gray-100 shrink-0">
+                <h2 id="main-header-title" class="text-xl font-bold text-gray-800">친구</h2>
+                <div class="flex gap-4 text-gray-800">
+                    <button id="add-group-chat-btn" class="hidden"><i class="fa-solid fa-comment-medical text-lg"></i></button>
+                </div>
+            </header>
+
+            <!-- 컨텐츠 영역 (탭) -->
+            <div class="flex-1 overflow-y-auto no-scrollbar relative bg-white">
+                
+                <!-- 친구 탭 -->
+                <div id="tab-friends" class="w-full h-full flex flex-col pb-4">
+                    <div id="my-profile-section" class="p-4 border-b border-gray-100 flex items-center gap-3">
+                        <!-- 동적 생성 -->
+                    </div>
+                    <div class="px-4 py-2 text-xs text-gray-400 font-semibold border-b border-gray-100">친구 목록</div>
+                    <div id="friends-list" class="flex-1 flex flex-col">
+                        <!-- 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 채팅 탭 -->
+                <div id="tab-chats" class="hidden w-full h-full flex flex-col">
+                    <div id="chats-list" class="flex-1 flex flex-col">
+                        <!-- 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 설정 탭 -->
+                <div id="tab-settings" class="hidden w-full h-full flex flex-col p-4 bg-gray-50">
+                    <h3 class="text-lg font-bold mb-4">프로필 편집</h3>
+                    <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+                        <label class="block text-sm font-semibold text-gray-600 mb-2">이름 변경</label>
+                        <div class="flex gap-2">
+                            <input id="edit-name-input" type="text" class="flex-1 bg-gray-100 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-fuchsia-400">
+                            <button id="save-name-btn" class="bg-talk-main text-white px-4 py-2 rounded-lg font-bold">저장</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 하단 네비게이션 -->
+            <nav class="h-16 bg-gray-50 border-t border-gray-200 flex justify-around items-center shrink-0">
+                <button id="nav-friends" class="nav-btn text-fuchsia-500 flex flex-col items-center gap-1 w-16" onclick="switchTab('friends')">
+                    <i class="fa-solid fa-user text-xl"></i>
+                </button>
+                <button id="nav-chats" class="nav-btn text-gray-400 flex flex-col items-center gap-1 w-16 relative" onclick="switchTab('chats')">
+                    <i class="fa-solid fa-comment text-xl"></i>
+                </button>
+                <button id="nav-settings" class="nav-btn text-gray-400 flex flex-col items-center gap-1 w-16" onclick="switchTab('settings')">
+                    <i class="fa-solid fa-ellipsis text-xl"></i>
+                </button>
+            </nav>
+        </div>
+
+        <!-- 4. 채팅방 화면 (오버레이) -->
+        <div id="chat-room-view" class="hidden absolute inset-0 z-30 bg-talk-chat flex flex-col transform translate-x-full transition-transform duration-300">
+            <!-- 헤더 -->
+            <header class="h-14 bg-white bg-opacity-95 flex items-center px-2 shrink-0 z-10 border-b border-gray-100">
+                <button id="chat-back-btn" class="w-10 h-10 flex justify-center items-center text-gray-700 active:bg-black active:bg-opacity-10 rounded-full transition-colors">
+                    <i class="fa-solid fa-arrow-left text-lg"></i>
+                </button>
+                <h2 id="chat-room-title" class="flex-1 font-semibold text-gray-800 ml-1 truncate">채팅방</h2>
+            </header>
+
+            <!-- 메시지 목록 -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto no-scrollbar p-4 flex flex-col gap-3">
+                <!-- 동적 생성 -->
+            </div>
+
+            <!-- 입력 중 인디케이터 -->
+            <div id="typing-indicator" class="hidden px-4 py-1 text-xs text-gray-600 bg-talk-chat bg-opacity-80 shrink-0">
+                <!-- 동적 생성 -->
+            </div>
+
+            <!-- 입력 영역 -->
+            <div class="bg-white p-2 flex items-end gap-2 shrink-0 border-t border-gray-200">
+                <textarea id="message-input" rows="1" class="flex-1 bg-gray-100 rounded-2xl px-4 py-2.5 outline-none resize-none max-h-24 no-scrollbar text-sm" placeholder="메시지 입력..."></textarea>
+                <button id="send-msg-btn" class="w-10 h-10 rounded-full bg-talk-main text-white flex justify-center items-center shrink-0 font-bold active:opacity-80 mb-0.5">
+                    <i class="fa-solid fa-paper-plane text-sm flex items-center justify-center transform translate-y-[-1px] translate-x-[-1px]"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 5. 단체 채팅 생성 모달 (오버레이) -->
+        <div id="group-modal" class="hidden absolute inset-0 z-50 bg-black bg-opacity-40 flex justify-center items-center">
+            <div class="bg-white rounded-xl w-5/6 max-w-sm p-5 flex flex-col max-h-[70%] shadow-2xl">
+                <h3 class="text-lg font-bold mb-4 text-gray-800">대화상대 선택</h3>
+                <div id="group-friends-checkboxes" class="overflow-y-auto flex-1 flex flex-col gap-2 mb-4">
+                    <!-- 동적 생성 -->
+                </div>
+                <div class="flex justify-end gap-2 shrink-0">
+                    <button id="close-group-modal" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg font-medium">취소</button>
+                    <button id="create-group-btn" class="px-4 py-2 bg-talk-main text-white rounded-lg font-bold hover:opacity-90">확인</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Firebase Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot, addDoc, query, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase 설정 (Canvas 환경 변수 연동)
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'talkplus-app';
+
+        // 필수 규칙: Firestore 데이터 경로 (Public Data 공간 사용)
+        const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+        const chatsRef = collection(db, 'artifacts', appId, 'public', 'data', 'chats');
+        const messagesRef = collection(db, 'artifacts', appId, 'public', 'data', 'messages');
+
+        // 애플리케이션 상태
+        const state = {
+            user: null,         // Firebase Auth 사용자
+            profile: null,      // 내 프로필 정보
+            users: [],          // 전체 유저 목록
+            chats: [],          // 전체 채팅방 목록
+            messages: [],       // 전체 메시지 목록
+            activeTab: 'friends',
+            activeChatId: null,
+            typingTimeout: null
+        };
+
+        // DOM 요소 캐싱
+        const views = {
+            login: document.getElementById('login-view'),
+            setup: document.getElementById('profile-setup-view'),
+            main: document.getElementById('main-view'),
+            chatRoom: document.getElementById('chat-room-view'),
+            groupModal: document.getElementById('group-modal')
+        };
+        const elements = {
+            friendsList: document.getElementById('friends-list'),
+            myProfileSection: document.getElementById('my-profile-section'),
+            chatsList: document.getElementById('chats-list'),
+            chatMessages: document.getElementById('chat-messages'),
+            messageInput: document.getElementById('message-input'),
+            chatTitle: document.getElementById('chat-room-title'),
+            typingIndicator: document.getElementById('typing-indicator'),
+            groupCheckboxes: document.getElementById('group-friends-checkboxes')
+        };
+
+        // ==========================================
+        // 1. 인증 및 초기화 로직
+        // ==========================================
+        
+        document.getElementById('start-login-btn').addEventListener('click', async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("로그인 실패:", error);
+            }
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                state.user = user;
+                views.login.classList.add('opacity-0');
+                setTimeout(() => views.login.classList.add('hidden'), 300);
+                startDataListeners();
+            } else {
+                state.user = null;
+                showView('login');
+            }
+        });
+
+        // ==========================================
+        // 2. 실시간 데이터 리스너
+        // ==========================================
+        
+        function startDataListeners() {
+            if (!state.user) return;
+
+            onSnapshot(usersRef, (snapshot) => {
+                state.users = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                state.profile = state.users.find(u => u.uid === state.user.uid);
+                
+                if (!state.profile) {
+                    showView('setup');
+                } else {
+                    if(views.main.classList.contains('hidden')) showView('main');
+                    document.getElementById('edit-name-input').value = state.profile.displayName;
+                    renderAll();
+                }
+            }, (err) => console.error(err));
+
+            onSnapshot(chatsRef, (snapshot) => {
+                state.chats = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderChatsTab();
+                updateTypingIndicator();
+            }, (err) => console.error(err));
+
+            onSnapshot(messagesRef, (snapshot) => {
+                state.messages = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderActiveChat();
+                renderChatsTab();
+            }, (err) => console.error(err));
+        }
+
+        // ==========================================
+        // 3. UI 렌더링 로직
+        // ==========================================
+        
+        function showView(viewName) {
+            Object.values(views).forEach(v => v.classList.add('hidden'));
+            views[viewName].classList.remove('hidden');
+            if(viewName === 'login') views.login.classList.remove('opacity-0');
+        }
+
+        window.switchTab = function(tabName) {
+            state.activeTab = tabName;
+            ['friends', 'chats', 'settings'].forEach(id => {
+                document.getElementById(`tab-${id}`).classList.add('hidden');
+                document.getElementById(`nav-${id}`).classList.replace('text-fuchsia-500', 'text-gray-400');
+            });
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            document.getElementById(`nav-${tabName}`).classList.replace('text-gray-400', 'text-fuchsia-500');
+            
+            const titles = { friends: '친구', chats: '채팅', settings: '설정' };
+            document.getElementById('main-header-title').innerText = titles[tabName];
+            
+            document.getElementById('add-group-chat-btn').style.display = tabName === 'chats' ? 'block' : 'none';
+            
+            renderAll();
+        };
+
+        function renderAll() {
+            if (!state.profile) return;
+            if (state.activeTab === 'friends') renderFriendsTab();
+            if (state.activeTab === 'chats') renderChatsTab();
+        }
+
+        function getAvatarStr(name) {
+            return name ? name.substring(0, 1).toUpperCase() : '?';
+        }
+
+        function renderFriendsTab() {
+            if (!state.profile) return;
+            
+            elements.myProfileSection.innerHTML = `
+                <div class="w-14 h-14 rounded-2xl bg-gray-300 flex items-center justify-center text-white text-xl font-bold shrink-0">
+                    ${getAvatarStr(state.profile.displayName)}
+                </div>
+                <div class="font-bold text-gray-800 text-lg">${state.profile.displayName} <span class="text-xs text-gray-400 font-normal border border-gray-200 rounded px-1 ml-1">나</span></div>
+            `;
+
+            const friends = state.users.filter(u => u.uid !== state.user.uid);
+            elements.friendsList.innerHTML = friends.length === 0 ? 
+                '<div class="text-center text-gray-400 mt-10 text-sm">등록된 친구가 없습니다.</div>' : '';
+
+            friends.forEach(friend => {
+                const el = document.createElement('div');
+                el.className = 'flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer active:bg-gray-100';
+                el.innerHTML = `
+                    <div class="w-11 h-11 rounded-2xl bg-gray-200 flex items-center justify-center text-gray-600 font-bold shrink-0 shadow-sm">
+                        ${getAvatarStr(friend.displayName)}
+                    </div>
+                    <div class="font-semibold text-gray-800 text-[15px]">${friend.displayName}</div>
+                `;
+                el.onclick = () => openIndividualChat(friend.uid);
+                elements.friendsList.appendChild(el);
+            });
+        }
+
+        function renderChatsTab() {
+            if (!state.profile || state.activeTab !== 'chats') return;
+
+            const myChats = state.chats
+                .filter(c => c.participants && c.participants.includes(state.user.uid))
+                .sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
+
+            elements.chatsList.innerHTML = myChats.length === 0 ? 
+                '<div class="text-center text-gray-400 mt-10 text-sm">진행중인 대화가 없습니다.</div>' : '';
+
+            myChats.forEach(chat => {
+                const otherUids = chat.participants.filter(uid => uid !== state.user.uid);
+                const otherNames = otherUids.map(uid => {
+                    const u = state.users.find(x => x.uid === uid);
+                    return u ? u.displayName : '(알수없음)';
+                }).join(', ');
+                
+                const title = chat.type === 'group' ? `${otherNames} (${chat.participants.length})` : otherNames;
+                const lastMsg = chat.lastMessage || '대화가 시작되었습니다.';
+                
+                const myUnreadMsgs = state.messages.filter(m => m.chatId === chat.id && (!m.readBy || !m.readBy.includes(state.user.uid)));
+                const unreadBadge = myUnreadMsgs.length > 0 ? 
+                    `<div class="bg-pink-500 text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center mt-1 shadow-sm">${myUnreadMsgs.length}</div>` : '';
+
+                const avatarChar = chat.type === 'group' ? '<i class="fa-solid fa-users text-sm"></i>' : getAvatarStr(otherNames);
+
+                const el = document.createElement('div');
+                el.className = 'flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer active:bg-gray-100';
+                el.innerHTML = `
+                    <div class="w-12 h-12 rounded-2xl ${chat.type==='group'?'bg-gray-300':'bg-gray-200'} flex items-center justify-center text-gray-600 font-bold shrink-0 shadow-sm">
+                        ${avatarChar}
+                    </div>
+                    <div class="flex-1 min-w-0 flex flex-col justify-center">
+                        <div class="flex justify-between items-end mb-0.5">
+                            <span class="font-semibold text-gray-800 truncate text-[15px]">${title}</span>
+                            <span class="text-[11px] text-gray-400 shrink-0">${formatTimeList(chat.lastMessageTime)}</span>
+                        </div>
+                        <div class="text-[13px] text-gray-500 truncate">${lastMsg}</div>
+                    </div>
+                    <div class="flex flex-col items-end w-6">
+                        ${unreadBadge}
+                    </div>
+                `;
+                el.onclick = () => openChatRoom(chat.id, title);
+                elements.chatsList.appendChild(el);
+            });
+        }
+
+        function renderActiveChat() {
+            if (!state.activeChatId || !state.profile) return;
+            
+            const chat = state.chats.find(c => c.id === state.activeChatId);
+            if (!chat) return;
+
+            const chatMsgs = state.messages
+                .filter(m => m.chatId === state.activeChatId)
+                .sort((a, b) => a.timestamp - b.timestamp);
+
+            const isAtBottom = elements.chatMessages.scrollHeight - elements.chatMessages.scrollTop <= elements.chatMessages.clientHeight + 50;
+            elements.chatMessages.innerHTML = '';
+
+            let lastDate = '';
+
+            chatMsgs.forEach(msg => {
+                const msgDate = new Date(msg.timestamp).toLocaleDateString();
+                if (lastDate !== msgDate) {
+                    const dateDivider = document.createElement('div');
+                    dateDivider.className = 'flex justify-center my-2';
+                    dateDivider.innerHTML = `<span class="text-xs bg-black bg-opacity-20 text-white px-3 py-1 rounded-full backdrop-blur-sm">${new Date(msg.timestamp).toLocaleDateString('ko-KR', {year:'numeric', month:'long', day:'numeric'})}</span>`;
+                    elements.chatMessages.appendChild(dateDivider);
+                    lastDate = msgDate;
+                }
+
+                if (!msg.readBy) msg.readBy = [];
+                if (!msg.readBy.includes(state.user.uid)) {
+                    msg.readBy.push(state.user.uid);
+                    updateDoc(doc(messagesRef, msg.id), { readBy: msg.readBy }).catch(e=>{});
+                }
+
+                const unreadCount = chat.participants.length - msg.readBy.length;
+                const timeStr = formatTime(msg.timestamp);
+
+                const div = document.createElement('div');
+                div.className = 'w-full flex bubble-animate ' + (msg.senderId === state.user.uid ? 'justify-end' : 'justify-start');
+
+                if (msg.senderId === state.user.uid) {
+                    div.innerHTML = `
+                        <div class="flex items-end flex-row-reverse max-w-[75%]">
+                            <div class="bg-talk-main text-white px-3 py-2 rounded-xl rounded-tr-sm shadow-sm text-[14px] leading-snug break-words">
+                                ${escapeHTML(msg.text)}
+                            </div>
+                            <div class="flex flex-col items-end mr-1">
+                                ${unreadCount > 0 ? `<span class="text-[10px] text-pink-500 font-bold leading-none mb-0.5">${unreadCount}</span>` : ''}
+                                <span class="text-[10px] text-gray-500 leading-none">${timeStr}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const sender = state.users.find(u => u.uid === msg.senderId);
+                    const senderName = sender ? sender.displayName : '알수없음';
+                    const unreadLeft = unreadCount > 0 ? `<span class="text-[10px] text-pink-500 font-bold leading-none mb-0.5">${unreadCount}</span>` : '';
+                    
+                    div.innerHTML = `
+                        <div class="w-9 h-9 rounded-2xl bg-gray-200 mr-2 flex-shrink-0 flex items-center justify-center text-gray-500 font-bold text-sm shadow-sm mt-1">
+                            ${getAvatarStr(senderName)}
+                        </div>
+                        <div class="flex flex-col max-w-[70%]">
+                            <span class="text-xs text-gray-600 mb-1 ml-1 font-medium">${senderName}</span>
+                            <div class="flex items-end">
+                                <div class="bg-white text-gray-800 px-3 py-2 rounded-xl rounded-tl-sm shadow-sm text-[14px] leading-snug break-words">
+                                    ${escapeHTML(msg.text)}
+                                </div>
+                                <div class="flex flex-col items-start ml-1">
+                                    ${unreadLeft}
+                                    <span class="text-[10px] text-gray-500 leading-none">${timeStr}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                elements.chatMessages.appendChild(div);
+            });
+
+            if (isAtBottom || chatMsgs.length > 0) {
+                elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+            }
+        }
+
+        function updateTypingIndicator() {
+            if (!state.activeChatId) return;
+            const chat = state.chats.find(c => c.id === state.activeChatId);
+            if (!chat || !chat.typing) return;
+
+            const typingUids = Object.keys(chat.typing).filter(uid => uid !== state.user.uid && chat.typing[uid] === true);
+            if (typingUids.length > 0) {
+                const names = typingUids.map(uid => {
+                    const u = state.users.find(x => x.uid === uid);
+                    return u ? u.displayName : '누군가';
+                });
+                const text = names.length > 2 ? `${names[0]}님 외 ${names.length-1}명이 입력하고 있습니다...` : `${names.join(', ')}님이 입력하고 있습니다...`;
+                elements.typingIndicator.innerText = text;
+                elements.typingIndicator.classList.remove('hidden');
+            } else {
+                elements.typingIndicator.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 4. 동작 이벤트 핸들러
+        // ==========================================
+
+        document.getElementById('setup-submit-btn').addEventListener('click', async () => {
+            const name = document.getElementById('setup-name-input').value.trim();
+            if (!name) return;
+            
+            const userRef = doc(usersRef, state.user.uid);
+            await setDoc(userRef, {
+                uid: state.user.uid,
+                displayName: name,
+                email: state.user.email || 'user@example.com',
+                updatedAt: Date.now()
+            }, { merge: true });
+            
+            showView('main');
+        });
+
+        document.getElementById('save-name-btn').addEventListener('click', async () => {
+            const newName = document.getElementById('edit-name-input').value.trim();
+            if (newName && newName !== state.profile.displayName) {
+                await updateDoc(doc(usersRef, state.user.uid), { displayName: newName });
+            }
+        });
+
+        window.openIndividualChat = async function(targetUid) {
+            let existingChat = state.chats.find(c => 
+                c.type === 'individual' && 
+                c.participants.includes(state.user.uid) && 
+                c.participants.includes(targetUid)
+            );
+
+            if (!existingChat) {
+                const newDocRef = doc(chatsRef);
+                const chatData = {
+                    type: 'individual',
+                    participants: [state.user.uid, targetUid],
+                    lastMessage: '',
+                    lastMessageTime: Date.now(),
+                    typing: {}
+                };
+                await setDoc(newDocRef, chatData);
+                existingChat = { id: newDocRef.id, ...chatData };
+            }
+            
+            const targetUser = state.users.find(u => u.uid === targetUid);
+            openChatRoom(existingChat.id, targetUser ? targetUser.displayName : '대화방');
+        };
+
+        window.openChatRoom = function(chatId, title) {
+            state.activeChatId = chatId;
+            elements.chatTitle.innerText = title;
+            views.chatRoom.classList.remove('hidden');
+            setTimeout(() => {
+                views.chatRoom.classList.remove('translate-x-full');
+            }, 10);
+            renderActiveChat();
+            updateTypingIndicator();
+        };
+
+        document.getElementById('chat-back-btn').addEventListener('click', () => {
+            if (state.activeChatId) {
+                updateDoc(doc(chatsRef, state.activeChatId), { [`typing.${state.user.uid}`]: false }).catch(e=>{});
+            }
+            views.chatRoom.classList.add('translate-x-full');
+            setTimeout(() => {
+                views.chatRoom.classList.add('hidden');
+                state.activeChatId = null;
+            }, 300);
+        });
+
+        async function sendMessage() {
+            const text = elements.messageInput.value.trim();
+            if (!text || !state.activeChatId) return;
+            
+            elements.messageInput.value = '';
+            elements.messageInput.style.height = 'auto';
+            clearTimeout(state.typingTimeout);
+
+            const now = Date.now();
+            
+            await updateDoc(doc(chatsRef, state.activeChatId), {
+                lastMessage: text,
+                lastMessageTime: now,
+                [`typing.${state.user.uid}`]: false
+            });
+
+            await addDoc(messagesRef, {
+                chatId: state.activeChatId,
+                senderId: state.user.uid,
+                text: text,
+                timestamp: now,
+                readBy: [state.user.uid]
+            });
+            
+            setTimeout(() => elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight, 100);
+        }
+
+        document.getElementById('send-msg-btn').addEventListener('click', sendMessage);
+        
+        elements.messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        elements.messageInput.addEventListener('input', () => {
+            if (!state.activeChatId) return;
+            
+            elements.messageInput.style.height = 'auto';
+            elements.messageInput.style.height = (elements.messageInput.scrollHeight) + 'px';
+
+            const chatDoc = doc(chatsRef, state.activeChatId);
+            updateDoc(chatDoc, { [`typing.${state.user.uid}`]: true }).catch(e=>{});
+
+            clearTimeout(state.typingTimeout);
+            state.typingTimeout = setTimeout(() => {
+                if (state.activeChatId) {
+                    updateDoc(chatDoc, { [`typing.${state.user.uid}`]: false }).catch(e=>{});
+                }
+            }, 2000);
+        });
+
+        // ==========================================
+        // 5. 단체 채팅방 생성 로직
+        // ==========================================
+        
+        document.getElementById('add-group-chat-btn').addEventListener('click', () => {
+            const friends = state.users.filter(u => u.uid !== state.user.uid);
+            elements.groupCheckboxes.innerHTML = '';
+            
+            friends.forEach(f => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center p-2 hover:bg-gray-50 rounded cursor-pointer';
+                label.innerHTML = `
+                    <input type="checkbox" value="${f.uid}" class="group-friend-cb w-5 h-5 text-fuchsia-500 rounded border-gray-300 focus:ring-fuchsia-400 mr-3">
+                    <span class="font-medium text-gray-800">${f.displayName}</span>
+                `;
+                elements.groupCheckboxes.appendChild(label);
+            });
+            
+            views.groupModal.classList.remove('hidden');
+        });
+
+        document.getElementById('close-group-modal').addEventListener('click', () => {
+            views.groupModal.classList.add('hidden');
+        });
+
+        document.getElementById('create-group-btn').addEventListener('click', async () => {
+            const checkboxes = document.querySelectorAll('.group-friend-cb:checked');
+            const selectedUids = Array.from(checkboxes).map(cb => cb.value);
+            
+            if (selectedUids.length === 0) return;
+            
+            const participants = [state.user.uid, ...selectedUids];
+            
+            const newDocRef = doc(chatsRef);
+            await setDoc(newDocRef, {
+                type: 'group',
+                participants: participants,
+                lastMessage: '새 그룹 채팅방입니다.',
+                lastMessageTime: Date.now(),
+                typing: {}
+            });
+            
+            views.groupModal.classList.add('hidden');
+            switchTab('chats');
+        });
+
+        // ==========================================
+        // 6. 유틸리티 함수
+        // ==========================================
+        
+        function formatTime(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            let h = d.getHours();
+            let m = d.getMinutes();
+            const ampm = h >= 12 ? '오후' : '오전';
+            h = h % 12 || 12;
+            m = m < 10 ? '0'+m : m;
+            return `${ampm} ${h}:${m}`;
+        }
+
+        function formatTimeList(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            const now = new Date();
+            if (d.toDateString() === now.toDateString()) {
+                return formatTime(ts);
+            }
+            if (d.getFullYear() === now.getFullYear()) {
+                return `${d.getMonth()+1}월 ${d.getDate()}일`;
+            }
+            return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+    </script>
+</body>
+</html>
